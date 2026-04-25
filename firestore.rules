@@ -1,0 +1,110 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'createdAt']) && 
+             data.keys().size() == 2 &&
+             data.email is string && data.email.size() <= 256 &&
+             data.createdAt == request.time;
+    }
+
+    match /users_stats/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(userId);
+      allow update: if isOwner(userId) && isValidId(userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['totalCardsStudied', 'studyStreakDays', 'lastStudyDate']) &&
+                       incoming().totalCardsStudied is number &&
+                       incoming().studyStreakDays is number &&
+                       incoming().lastStudyDate is string;
+    }
+
+    match /users/{userId} {
+      // User can read their own profile
+      allow get: if isOwner(userId);
+      // Creating their own profile
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUser(incoming());
+      // Updating not really needed for now, but keeping tight if so
+      allow update: if isOwner(userId) && 
+                       incoming().diff(existing()).affectedKeys().hasOnly([]) && 
+                       incoming().email == existing().email && 
+                       incoming().createdAt == existing().createdAt;
+    }
+
+    function isValidFlashcard(card) {
+      return card is map &&
+             card.keys().hasAll(['id', 'term', 'definition']) &&
+             card.id is string && card.id.size() > 0 && card.id.size() <= 128 &&
+             card.term is string && card.term.size() <= 1000 &&
+             card.definition is string && card.definition.size() <= 5000;
+    }
+
+    function areValidCards(cards) {
+      return cards is list && cards.size() <= 500 && (cards.size() == 0 || isValidFlashcard(cards[0]));
+      // We can't iterate perfectly, but size <= 500 limits abuse.
+    }
+
+    function isValidDeckCreate(data) {
+      return data.keys().hasAll(['userId', 'title', 'description', 'cards', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() <= 200 &&
+             data.description is string && data.description.size() <= 1000 &&
+             areValidCards(data.cards) &&
+             data.createdAt == request.time &&
+             (!('lastStudied' in data.keys()) || (data.lastStudied is number && data.lastStudied == -1)); // Wait, time must be timestamp, or number.
+    }
+
+    function isValidDeckUpdate(data) {
+      return data.userId == existing().userId &&
+             data.title is string && data.title.size() <= 200 &&
+             data.description is string && data.description.size() <= 1000 &&
+             areValidCards(data.cards) &&
+             data.createdAt == existing().createdAt &&
+             (!('lastStudied' in data.keys()) || data.lastStudied is number);
+    }
+
+    match /decks/{deckId} {
+      // Users can read list of decks belonging to them
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      // User can read their own specific deck
+      allow get: if isOwner(existing().userId) && isValidId(deckId);
+      
+      // User can create a deck belonging to them
+      allow create: if isSignedIn() && isValidId(deckId) && isValidDeckCreate(incoming());
+      
+      // User can update their own deck
+      // For updates, we allow 'title', 'description', 'cards', 'lastStudied'
+      allow update: if isOwner(existing().userId) &&
+                       isValidId(deckId) &&
+                       isValidDeckUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'cards', 'lastStudied']);
+                       
+      // User can delete their own deck
+      allow delete: if isOwner(existing().userId) && isValidId(deckId);
+    }
+  }
+}

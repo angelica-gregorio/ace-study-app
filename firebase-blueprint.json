@@ -1,0 +1,52 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the application",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "createdAt": { "type": "number", "description": "Server timestamp" }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "Flashcard": {
+      "title": "Flashcard",
+      "description": "A flashcard term and definition",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "term": { "type": "string" },
+        "definition": { "type": "string" }
+      },
+      "required": ["id", "term", "definition"]
+    },
+    "Deck": {
+      "title": "Deck",
+      "description": "A deck of flashcards",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "The UID of the user who owns the deck" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "cards": {
+          "type": "array",
+          "items": { "$ref": "Flashcard" }
+        },
+        "createdAt": { "type": "number", "description": "Server timestamp" },
+        "lastStudied": { "type": "number", "description": "Server timestamp" }
+      },
+      "required": ["userId", "title", "description", "cards", "createdAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "Stores user profile information"
+    },
+    "decks/{deckId}": {
+      "schema": "Deck",
+      "description": "Stores flashcard decks created by users"
+    }
+  }
+}
