@@ -15,20 +15,36 @@ export function Profile({ onBack }: { onBack: () => void }) {
   const { user } = useAuth();
   const { decks } = useDecks();
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     if (!user) return;
     const fetchProfile = async () => {
-      const docRef = doc(db, 'users_stats', user.uid);
-      const docSnap = await getDoc(docRef);
-      if (docSnap.exists()) {
-        setProfile(docSnap.data() as UserProfile);
-      } else {
+      try {
+        const docRef = doc(db, 'users_stats', user.uid);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+          setProfile(docSnap.data() as UserProfile);
+        } else {
+          setProfile({ totalCardsStudied: 0, studyStreakDays: 0, lastStudyDate: '' });
+        }
+      } catch (err) {
+        console.error("Failed to fetch profile", err);
         setProfile({ totalCardsStudied: 0, studyStreakDays: 0, lastStudyDate: '' });
+      } finally {
+        setIsLoading(false);
       }
     };
     fetchProfile();
   }, [user]);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center p-12">
+        <Icon name="progress_activity" size={32} className="text-slate-400 animate-spin" />
+      </div>
+    );
+  }
 
   if (!profile) return null;
 
