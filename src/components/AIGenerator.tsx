@@ -2,6 +2,10 @@ import React, { useState, FormEvent, useRef } from 'react';
 import { generateFlashcards } from '../lib/gemini';
 import { Deck, Flashcard } from '../types';
 import { Icon } from './Icon';
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 interface AIGeneratorProps {
   onComplete: (deck: Omit<Deck, 'id' | 'createdAt'>) => void;
@@ -13,31 +17,62 @@ export function AIGenerator({ onComplete }: AIGeneratorProps) {
   const [count, setCount] = useState(10);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [generationType, setGenerationType] = useState<'flashcards' | 'quiz'>('flashcards');
+  const [customPrompt, setCustomPrompt] = useState('');
   
   const [mode, setMode] = useState<'topic' | 'document'>('topic');
   const [fileContent, setFileContent] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const parsePdfText = async (file: File) => {
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const pages: string[] = [];
+
+    for (let pageIndex = 1; pageIndex <= pdf.numPages; pageIndex += 1) {
+      const page = await pdf.getPage(pageIndex);
+      const content = await page.getTextContent();
+      const textItems = content.items
+        .map((item) => ('str' in item ? item.str : ''))
+        .filter(Boolean);
+      pages.push(textItems.join(' '));
+    }
+
+    return pages.join('\n\n').trim();
+  };
+
+  const parseTextFile = (file: File) => new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (event) => resolve((event.target?.result as string) || '');
+    reader.onerror = () => reject(new Error('Failed to read file contents.'));
+    reader.readAsText(file);
+  });
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setError(null);
 
     setFileName(file.name);
-    
-    // Read the text from the file
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const text = event.target?.result as string;
+
+    try {
+      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      const text = isPdf ? await parsePdfText(file) : await parseTextFile(file);
+
+      if (!text.trim()) {
+        throw new Error('No readable text was found in this file.');
+      }
+
       setFileContent(text);
       if (!topic) {
-        setTopic(file.name.replace(/\.[^/.]+$/, "")); // Set topic to filename without extension
+        setTopic(file.name.replace(/\.[^/.]+$/, ''));
       }
-    };
-    reader.onerror = () => {
-      setError("Failed to read file contents.");
-    };
-    reader.readAsText(file);
+    } catch (uploadError) {
+      console.error(uploadError);
+      setFileContent(null);
+      setError('Could not extract text from that file. For scanned PDFs, run OCR first and try again.');
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -52,7 +87,12 @@ export function AIGenerator({ onComplete }: AIGeneratorProps) {
     setError(null);
     try {
       const targetTopic = mode === 'document' && !topic ? (fileName || 'Document text') : topic;
-      const cards = await generateFlashcards(targetTopic, count, mode === 'document' ? fileContent || undefined : undefined);
+      const cards = await generateFlashcards(
+        targetTopic,
+        count,
+        mode === 'document' ? fileContent || undefined : undefined,
+        { mode: generationType, customPrompt: customPrompt.trim() || undefined }
+      );
       
       const cardsWithId: Flashcard[] = cards.map(c => ({
         ...c,
@@ -60,8 +100,8 @@ export function AIGenerator({ onComplete }: AIGeneratorProps) {
       }));
       
       onComplete({
-        title: topic,
-        description: description || `AI-generated flashcards for ${topic}`,
+        title: targetTopic,
+        description: description || `AI-generated ${generationType} for ${targetTopic}`,
         cards: cardsWithId,
       });
     } catch (err: any) {
@@ -116,7 +156,7 @@ export function AIGenerator({ onComplete }: AIGeneratorProps) {
           {mode === 'document' && (
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-800 mb-2">
-                Upload Document (.txt, .md, .csv)
+                Upload Document (.pdf, .txt, .md, .csv)
               </label>
               
               {!fileContent ? (
@@ -126,12 +166,12 @@ export function AIGenerator({ onComplete }: AIGeneratorProps) {
                 >
                   <Icon name="cloud_upload" size={40} className="mx-auto text-slate-400 mb-3" />
                   <p className="font-bold text-slate-700">Click to upload a document</p>
-                  <p className="text-xs text-slate-500 mt-1">Plain text files work best</p>
+                  <p className="text-xs text-slate-500 mt-1">Supports PDF and text files</p>
                   <input 
                     type="file" 
                     className="hidden" 
                     ref={fileInputRef} 
-                    accept=".txt,.md,.csv" 
+                    accept=".pdf,.txt,.md,.csv" 
                     onChange={handleFileUpload} 
                   />
                 </div>
@@ -141,7 +181,7 @@ export function AIGenerator({ onComplete }: AIGeneratorProps) {
                     <Icon name="description" size={20} />
                     <div>
                       <p className="font-bold text-sm">{fileName}</p>
-                      <p className="text-xs opacity-80">Document loaded</p>
+                      <p className="text-xs opacity-80">Document loaded ({fileContent.length.toLocaleString()} chars)</p>
                     </div>
                   </div>
                   <button 
@@ -172,7 +212,7 @@ export function AIGenerator({ onComplete }: AIGeneratorProps) {
                 id="topic"
                 type="text"
                 autoFocus
-                required
+                required={mode === 'topic'}
                 disabled={isGenerating}
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
@@ -181,6 +221,28 @@ export function AIGenerator({ onComplete }: AIGeneratorProps) {
               />
             </div>
             {mode === 'topic' && <p className="mt-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Provide a specific topic to get the best results.</p>}
+          </div>
+
+          <div>
+            <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-800 mb-2">
+              Output Type
+            </label>
+            <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setGenerationType('flashcards')}
+                className={`px-3 py-2 rounded-lg font-bold text-sm transition ${generationType === 'flashcards' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+              >
+                Flashcards
+              </button>
+              <button
+                type="button"
+                onClick={() => setGenerationType('quiz')}
+                className={`px-3 py-2 rounded-lg font-bold text-sm transition ${generationType === 'quiz' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+              >
+                Quiz Q&A
+              </button>
+            </div>
           </div>
 
           {mode === 'topic' && (
@@ -204,6 +266,21 @@ export function AIGenerator({ onComplete }: AIGeneratorProps) {
               </div>
             </div>
           )}
+
+          <div>
+            <label htmlFor="customPrompt" className="block text-[10px] font-bold uppercase tracking-widest text-slate-800 mb-2">
+              Custom Prompt Instructions (Optional)
+            </label>
+            <textarea
+              id="customPrompt"
+              disabled={isGenerating}
+              value={customPrompt}
+              onChange={(e) => setCustomPrompt(e.target.value)}
+              placeholder="Example: prioritize exam-style questions, include tricky misconceptions, and keep answers under 25 words."
+              rows={4}
+              className="block w-full px-3 py-3 border-transparent rounded-lg bg-slate-100 focus:bg-white focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none resize-none transition disabled:opacity-50 text-slate-700 font-medium placeholder:text-slate-400"
+            />
+          </div>
 
           <div>
             <label htmlFor="count" className="block text-[10px] font-bold uppercase tracking-widest text-slate-800 mb-2">
@@ -241,7 +318,7 @@ export function AIGenerator({ onComplete }: AIGeneratorProps) {
               ) : (
                 <>
                   <Icon name="auto_awesome" size={24} />
-                  Generate Flashcards
+                  {generationType === 'quiz' ? 'Generate Quiz' : 'Generate Flashcards'}
                 </>
               )}
             </button>

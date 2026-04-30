@@ -67,13 +67,7 @@ export function ChatMode({ deck, onBack }: ChatModeProps) {
   return (
     <div className="max-w-3xl mx-auto h-[85vh] flex flex-col pt-4">
       <div className="flex items-center justify-between mb-4">
-        <button 
-          onClick={onBack}
-          className="p-2 -ml-2 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition flex items-center gap-2"
-        >
-          <Icon name="arrow_back" size={20} />
-          <span className="font-bold text-sm">Back to Deck</span>
-        </button>
+        <div className="w-20"></div>
         
         <div className="flex items-center gap-2 bg-red-50 text-red-700 px-4 py-1.5 rounded-full">
           <Icon name="psychology" size={18} />

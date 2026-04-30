@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useDecks } from './hooks/useDecks';
 import { Icon } from './components/Icon';
 import { DeckList } from './components/DeckList';
@@ -10,6 +10,7 @@ import { AIGenerator } from './components/AIGenerator';
 import { Profile } from './components/Profile';
 import { useAuth } from './components/AuthProvider';
 import { useStats } from './hooks/useStats';
+import { Sidebar } from './components/Sidebar';
 
 export type ViewState = 
   | { type: 'home' }
@@ -27,22 +28,57 @@ export default function App() {
   const deckManager = useDecks();
   const { recordStudy } = useStats();
 
+  const [splashDone, setSplashDone] = useState(false);
+
+  useEffect(() => {
+    // Only show the 3-second splash screen for the "first first time" the app loads
+    const hasSeenSplash = localStorage.getItem('ace_has_seen_splash');
+    if (!hasSeenSplash) {
+      const timer = setTimeout(() => {
+        setSplashDone(true);
+        localStorage.setItem('ace_has_seen_splash', 'true');
+      }, 3000);
+      return () => clearTimeout(timer);
+    } else {
+      setSplashDone(true);
+    }
+  }, []);
+
   const navigate = (newView: ViewState) => setView(newView);
 
-  if (loading) {
-    return <div className="min-h-screen bg-slate-50 flex items-center justify-center font-sans">
-      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600"></div>
-    </div>;
+  if (loading || !splashDone) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center font-sans relative overflow-hidden">
+        {/* Animated Background Gradients */}
+        <div className="absolute inset-0 opacity-40 pointer-events-none">
+          <div className="absolute top-[10%] -left-[10%] w-[500px] h-[500px] bg-red-600 rounded-full mix-blend-screen filter blur-[120px] animate-pulse"></div>
+          <div className="absolute bottom-[10%] -right-[10%] w-[500px] h-[500px] bg-indigo-600 rounded-full mix-blend-screen filter blur-[120px] animate-pulse" style={{ animationDelay: '1s' }}></div>
+        </div>
+
+        {/* Brand Container */}
+        <div className="relative z-10 flex flex-col items-center animate-in zoom-in-95 duration-1000">
+          <div className="mb-6 transform hover:scale-105 transition-transform">
+            <h1 className="text-8xl font-black text-red-600 tracking-tighter drop-shadow-[0_0_15px_rgba(220,38,38,0.5)]">ace.</h1>
+          </div>
+          <div className="w-12 h-1.5 bg-red-500 rounded-full mb-8"></div>
+        </div>
+
+        {/* Bottom Credits */}
+        <div className="absolute bottom-12 text-center z-10 animate-in slide-in-from-bottom-8 fade-in duration-1000">
+          <p className="text-slate-500 text-xs font-bold uppercase tracking-widest mb-1.5">Created by</p>
+          <p className="text-white text-lg font-black tracking-wide">Angelica Gregorio</p>
+        </div>
+      </div>
+    );
   }
 
   if (!user) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center font-sans p-4">
         <div className="bg-white max-w-md w-full p-8 rounded-2xl shadow-sm border border-slate-200 text-center">
-          <div className="mx-auto bg-red-600 text-white p-3 rounded-xl inline-flex mb-4 shadow-sm">
-            <Icon name="psychology" size={32} />
+          <div className="mx-auto mb-4">
+            <h1 className="text-5xl font-black text-red-600 tracking-tighter">ace.</h1>
           </div>
-          <h1 className="text-3xl font-bold text-slate-800 tracking-tight mb-2">Ace</h1>
           <p className="text-slate-500 mb-8 font-medium">Generate flashcards from AI and study efficiently.</p>
           
           <button 
@@ -65,157 +101,107 @@ export default function App() {
     );
   }
 
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans">
-      {/* Top Navbar */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-10">
-        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-          <button 
-            onClick={() => navigate({ type: 'home' })}
-            className="flex items-center gap-2 font-semibold text-lg hover:opacity-80 transition-opacity whitespace-nowrap"
-          >
-            <div className="bg-red-600 text-white p-1.5 rounded-lg border border-red-700 shadow-sm">
-              <Icon name="psychology" size={20} />
-            </div>
-            <span className="font-bold text-xl tracking-tight text-slate-800 hidden sm:inline">Ace</span>
-          </button>
-          
-          <nav className="flex items-center gap-2">
-            <button
-              onClick={() => navigate({ type: 'home' })}
-              className={`p-2 rounded-lg flex items-center gap-2 text-sm font-bold transition-colors ${view.type === 'home' ? 'bg-slate-100 text-slate-800' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'}`}
-            >
-              <Icon name="library_books" size={18} />
-              <span className="hidden sm:inline">Library</span>
-            </button>
-            <button
-              onClick={() => navigate({ type: 'ai-gen' })}
-              className={`px-3 py-2 rounded-lg flex items-center gap-2 text-sm font-bold transition-colors ${view.type === 'ai-gen' ? 'bg-red-50 text-red-700' : 'bg-white text-red-600 border border-slate-200 hover:bg-slate-50'}`}
-            >
-              <Icon name="psychology" size={18} />
-              <span className="hidden sm:inline">Generate with AI</span>
-            </button>
-            <div className="w-px h-6 bg-slate-200 mx-2"></div>
-            
-            {/* Right side Profile Dropdown */}
-            <div className="relative z-50">
-              <button
-                onClick={() => setShowProfileMenu(prev => !prev)}
-                className={`w-10 h-10 flex-shrink-0 rounded-full flex items-center justify-center overflow-hidden border-2 transition-colors ${showProfileMenu ? 'border-red-500 bg-red-50 text-red-600' : 'border-slate-200 bg-slate-100 text-slate-500 hover:border-slate-300 hover:text-slate-700'}`}
-                title="Account"
-              >
-                {user?.photoURL ? (
-                  <img src={user.photoURL} alt="Profile" className="w-full h-full object-cover" />
-                ) : (
-                  <Icon name="person" size={20} />
-                )}
-              </button>
+  // Determine active deck ID for sidebar highlighting
+  const activeDeckId = 'deckId' in view ? view.deckId : null;
 
-              {showProfileMenu && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setShowProfileMenu(false)}></div>
-                  <div className="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-1 flex flex-col z-50 animate-in fade-in zoom-in-95 origin-top-right">
-                    <div className="px-4 py-3 border-b border-slate-100 mb-1 bg-slate-50/50">
-                      <p className="text-sm font-bold text-slate-800 line-clamp-1">{user?.displayName || 'Student'}</p>
-                      <p className="text-xs text-slate-500 line-clamp-1">{user?.email}</p>
-                    </div>
-                    <button 
-                      onClick={() => { setShowProfileMenu(false); navigate({ type: 'profile' }); }} 
-                      className="text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2 text-sm font-medium text-slate-700 transition"
-                    >
-                      <Icon name="local_fire_department" size={18} className="text-orange-500" /> Stats & Streaks
-                    </button>
-                    <button 
-                      onClick={() => { setShowProfileMenu(false); signOut(); }} 
-                      className="text-left px-4 py-2.5 hover:bg-rose-50 flex items-center gap-2 text-sm font-medium text-rose-600 transition"
-                    >
-                      <Icon name="logout" size={18} /> Log out
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          </nav>
-        </div>
-      </header>
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-800 flex font-sans overflow-hidden">
+      <Sidebar 
+        view={view} 
+        onNavigate={navigate} 
+        onSignOut={signOut} 
+        activeDeckId={activeDeckId}
+        onCreateDeck={async () => {
+          const id = await deckManager.addDeck({
+            title: "New Deck",
+            description: "",
+            cards: []
+          });
+          if (id) {
+            navigate({ type: 'deck', deckId: id });
+          }
+        }}
+      />
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 md:p-8">
-        {view.type === 'home' && (
-          <DeckList 
-            decks={deckManager.decks} 
-            onSelectDeck={(deckId) => navigate({ type: 'deck', deckId })} 
-            onDeleteDeck={deckManager.deleteDeck}
-            onCreateDeck={async () => {
-              const id = await deckManager.addDeck({
-                title: "New Deck",
-                description: "",
-                cards: []
-              });
-              if (id) {
+      <main className="flex-1 h-screen overflow-y-auto">
+        <div className="max-w-5xl w-full mx-auto p-4 sm:p-6 md:p-8">
+          {view.type === 'home' && (
+            <DeckList 
+              decks={deckManager.decks} 
+              onSelectDeck={(deckId) => navigate({ type: 'deck', deckId })} 
+              onDeleteDeck={deckManager.deleteDeck}
+              onCreateDeck={async () => {
+                const id = await deckManager.addDeck({
+                  title: "New Deck",
+                  description: "",
+                  cards: []
+                });
+                if (id) {
+                  navigate({ type: 'deck', deckId: id });
+                }
+              }}
+            />
+          )}
+          
+          {view.type === 'deck' && deckManager.decks.find(d => d.id === view.deckId) && (
+            <DeckView 
+              deck={deckManager.decks.find(d => d.id === view.deckId)!}
+              onBack={() => navigate({ type: 'home' })}
+              onStudy={() => navigate({ type: 'study', deckId: view.deckId })}
+              onTest={() => navigate({ type: 'test', deckId: view.deckId })}
+              onChat={() => navigate({ type: 'chat', deckId: view.deckId })}
+              onUpdateDeck={(updates) => deckManager.updateDeck(view.deckId, updates)}
+              onDeleteDeck={() => {
+                deckManager.deleteDeck(view.deckId);
+                navigate({ type: 'home' });
+              }}
+              onAddCard={(card) => deckManager.addCardToDeck(view.deckId, card)}
+              onUpdateCard={(cardId, updates) => deckManager.updateCardInDeck(view.deckId, cardId, updates)}
+              onRemoveCard={(cardId) => deckManager.removeCardFromDeck(view.deckId, cardId)}
+            />
+          )}
+
+          {view.type === 'study' && deckManager.decks.find(d => d.id === view.deckId) && (
+            <StudyMode 
+              deck={deckManager.decks.find(d => d.id === view.deckId)!}
+              onBack={() => navigate({ type: 'deck', deckId: view.deckId })}
+              onFinish={(studiedCount) => {
+                recordStudy(studiedCount);
+                deckManager.updateDeck(view.deckId, { lastStudied: Date.now() });
+                navigate({ type: 'deck', deckId: view.deckId });
+              }}
+              onUpdateCard={(cardId, updates) => deckManager.updateCardInDeck(view.deckId, cardId, updates)}
+            />
+          )}
+
+          {view.type === 'test' && deckManager.decks.find(d => d.id === view.deckId) && (
+            <TestMode 
+              deck={deckManager.decks.find(d => d.id === view.deckId)!}
+              onBack={() => navigate({ type: 'deck', deckId: view.deckId })}
+            />
+          )}
+
+          {view.type === 'chat' && deckManager.decks.find(d => d.id === view.deckId) && (
+            <ChatMode 
+              deck={deckManager.decks.find(d => d.id === view.deckId)!}
+              onBack={() => navigate({ type: 'deck', deckId: view.deckId })}
+            />
+          )}
+
+          {view.type === 'profile' && (
+            <Profile onBack={() => navigate({ type: 'home' })} />
+          )}
+
+          {view.type === 'ai-gen' && (
+            <AIGenerator 
+              onComplete={async (deck) => {
+                const id = await deckManager.addDeck(deck);
                 navigate({ type: 'deck', deckId: id });
-              }
-            }}
-          />
-        )}
-        
-        {view.type === 'deck' && deckManager.decks.find(d => d.id === view.deckId) && (
-          <DeckView 
-            deck={deckManager.decks.find(d => d.id === view.deckId)!}
-            onBack={() => navigate({ type: 'home' })}
-            onStudy={() => navigate({ type: 'study', deckId: view.deckId })}
-            onTest={() => navigate({ type: 'test', deckId: view.deckId })}
-            onChat={() => navigate({ type: 'chat', deckId: view.deckId })}
-            onUpdateDeck={(updates) => deckManager.updateDeck(view.deckId, updates)}
-            onDeleteDeck={() => {
-              deckManager.deleteDeck(view.deckId);
-              navigate({ type: 'home' });
-            }}
-            onAddCard={(card) => deckManager.addCardToDeck(view.deckId, card)}
-            onUpdateCard={(cardId, updates) => deckManager.updateCardInDeck(view.deckId, cardId, updates)}
-            onRemoveCard={(cardId) => deckManager.removeCardFromDeck(view.deckId, cardId)}
-          />
-        )}
-
-        {view.type === 'study' && deckManager.decks.find(d => d.id === view.deckId) && (
-          <StudyMode 
-            deck={deckManager.decks.find(d => d.id === view.deckId)!}
-            onBack={() => navigate({ type: 'deck', deckId: view.deckId })}
-            onFinish={(studiedCount) => {
-              recordStudy(studiedCount);
-              deckManager.updateDeck(view.deckId, { lastStudied: Date.now() });
-              navigate({ type: 'deck', deckId: view.deckId });
-            }}
-            onUpdateCard={(cardId, updates) => deckManager.updateCardInDeck(view.deckId, cardId, updates)}
-          />
-        )}
-
-        {view.type === 'test' && deckManager.decks.find(d => d.id === view.deckId) && (
-          <TestMode 
-            deck={deckManager.decks.find(d => d.id === view.deckId)!}
-            onBack={() => navigate({ type: 'deck', deckId: view.deckId })}
-          />
-        )}
-
-        {view.type === 'chat' && deckManager.decks.find(d => d.id === view.deckId) && (
-          <ChatMode 
-            deck={deckManager.decks.find(d => d.id === view.deckId)!}
-            onBack={() => navigate({ type: 'deck', deckId: view.deckId })}
-          />
-        )}
-
-        {view.type === 'profile' && (
-          <Profile onBack={() => navigate({ type: 'home' })} />
-        )}
-
-        {view.type === 'ai-gen' && (
-          <AIGenerator 
-            onComplete={async (deck) => {
-              const id = await deckManager.addDeck(deck);
-              navigate({ type: 'deck', deckId: id });
-            }}
-          />
-        )}
+              }}
+            />
+          )}
+        </div>
       </main>
     </div>
   );

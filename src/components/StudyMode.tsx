@@ -136,12 +136,7 @@ export function StudyMode({ deck, onBack, onFinish, onUpdateCard }: StudyModePro
     <div className="max-w-3xl mx-auto h-[80vh] flex flex-col pt-4">
       {/* Top Header */}
       <div className="flex items-center justify-between mb-8">
-        <button 
-          onClick={onBack}
-          className="p-2 -ml-2 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition"
-        >
-          <Icon name="close" size={24} />
-        </button>
+        <div className="w-10"></div>
         
         <div className="text-center md:absolute md:left-1/2 md:-translate-x-1/2">
           <div className="font-bold text-slate-800 text-lg">{deck.title}</div>

@@ -161,12 +161,7 @@ export function TestMode({ deck, onBack }: TestModeProps) {
   return (
     <div className="max-w-3xl mx-auto animate-in fade-in pt-4">
       <div className="flex items-center justify-between mb-8">
-        <button 
-          onClick={onBack}
-          className="p-2 -ml-2 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition"
-        >
-          <Icon name="close" size={24} />
-        </button>
+        <div className="w-10"></div>
         
         <div className="text-center font-bold bg-slate-100 px-3 py-1 rounded text-[10px] uppercase text-slate-400">
           Question {currentIndex + 1} of {testQuestions.length}

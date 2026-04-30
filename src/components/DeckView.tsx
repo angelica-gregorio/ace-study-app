@@ -65,13 +65,7 @@ export function DeckView({
     <div className="space-y-8 animate-in fade-in duration-300">
       {/* Header section */}
       <div>
-        <button 
-          onClick={onBack}
-          className="flex items-center gap-1.5 text-slate-500 hover:text-slate-800 text-sm font-bold transition-colors mb-6"
-        >
-          <Icon name="arrow_back" size={16} />
-          Back to Library
-        </button>
+
 
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
           <div className="flex-1">
