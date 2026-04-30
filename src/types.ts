@@ -15,4 +15,5 @@ export interface Deck {
   cards: Flashcard[];
   createdAt: number;
   lastStudied?: number;
+  folder?: string;
 }

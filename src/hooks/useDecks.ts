@@ -28,6 +28,7 @@ export function useDecks() {
           // Handle serverTimestamp which might be null locally before sync
           createdAt: data.createdAt?.toMillis ? data.createdAt.toMillis() : Date.now(),
           lastStudied: data.lastStudied?.toMillis ? data.lastStudied.toMillis() : -1,
+          folder: data.folder || undefined,
           cards: data.cards || [],
         });
       });
@@ -48,14 +49,20 @@ export function useDecks() {
     const newId = crypto.randomUUID();
     const docRef = doc(db, "decks", newId);
     
-    await setDoc(docRef, {
+    const deckData: any = {
       userId: user.uid,
       title: deck.title,
       description: deck.description,
       cards: deck.cards || [],
       lastStudied: -1,
       createdAt: serverTimestamp()
-    });
+    };
+    
+    if (deck.folder) {
+      deckData.folder = deck.folder;
+    }
+    
+    await setDoc(docRef, deckData);
     return newId;
   };
 
@@ -68,6 +75,9 @@ export function useDecks() {
     if (updates.cards !== undefined) validUpdates.cards = updates.cards;
     if (updates.lastStudied !== undefined) {
        validUpdates.lastStudied = updates.lastStudied === -1 ? -1 : serverTimestamp();
+    }
+    if (updates.folder !== undefined) {
+      validUpdates.folder = updates.folder;
     }
     
     await updateDoc(docRef, validUpdates);

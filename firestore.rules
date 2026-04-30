@@ -75,6 +75,7 @@ service cloud.firestore {
              data.description is string && data.description.size() <= 1000 &&
              areValidCards(data.cards) &&
              data.createdAt == request.time &&
+             (!('folder' in data.keys()) || (data.folder is string && data.folder.size() <= 100)) &&
              (!('lastStudied' in data.keys()) || (data.lastStudied is number && data.lastStudied == -1)); // Wait, time must be timestamp, or number.
     }
 
@@ -84,6 +85,7 @@ service cloud.firestore {
              data.description is string && data.description.size() <= 1000 &&
              areValidCards(data.cards) &&
              data.createdAt == existing().createdAt &&
+             (!('folder' in data.keys()) || (data.folder is string && data.folder.size() <= 100)) &&
              (!('lastStudied' in data.keys()) || data.lastStudied is number);
     }
 
@@ -97,11 +99,11 @@ service cloud.firestore {
       allow create: if isSignedIn() && isValidId(deckId) && isValidDeckCreate(incoming());
       
       // User can update their own deck
-      // For updates, we allow 'title', 'description', 'cards', 'lastStudied'
+      // For updates, we allow 'title', 'description', 'cards', 'lastStudied', 'folder'
       allow update: if isOwner(existing().userId) &&
                        isValidId(deckId) &&
                        isValidDeckUpdate(incoming()) &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'cards', 'lastStudied']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'cards', 'lastStudied', 'folder']);
                        
       // User can delete their own deck
       allow delete: if isOwner(existing().userId) && isValidId(deckId);
