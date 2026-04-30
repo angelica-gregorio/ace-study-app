@@ -70,7 +70,14 @@ export function DeckView({
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
           <div className="flex-1">
             {isEditing ? (
-              <div className="space-y-3 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+              <div 
+                className="space-y-3 bg-white p-4 rounded-xl border border-slate-200 shadow-sm"
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget)) {
+                    handleSaveDeckInfo();
+                  }
+                }}
+              >
                 <input
                   type="text"
                   value={editTitle}
@@ -189,7 +196,14 @@ export function DeckView({
                 </div>
                 
                 {editingCardId === card.id ? (
-                  <div className="flex-1 flex flex-col lg:flex-row gap-4">
+                  <div 
+                    className="flex-1 flex flex-col lg:flex-row gap-4"
+                    onBlur={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget)) {
+                        saveEditedCard();
+                      }
+                    }}
+                  >
                      <div className="flex-1">
                         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 block">Term</label>
                         <input

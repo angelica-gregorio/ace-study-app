@@ -103,6 +103,8 @@ export default function App() {
 
   // Determine active deck ID for sidebar highlighting
   const activeDeckId = 'deckId' in view ? view.deckId : null;
+  // Determine a fallback deck (most recently active or created)
+  const fallbackDeckId = deckManager.decks.length > 0 ? deckManager.decks[0].id : null;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex font-sans overflow-hidden">
@@ -111,6 +113,7 @@ export default function App() {
         onNavigate={navigate} 
         onSignOut={signOut} 
         activeDeckId={activeDeckId}
+        fallbackDeckId={fallbackDeckId}
         onCreateDeck={async () => {
           const id = await deckManager.addDeck({
             title: "New Deck",

@@ -9,9 +9,10 @@ interface SidebarProps {
   onSignOut: () => void;
   onCreateDeck: () => void;
   activeDeckId: string | null;
+  fallbackDeckId: string | null;
 }
 
-export function Sidebar({ view, onNavigate, onSignOut, onCreateDeck, activeDeckId }: SidebarProps) {
+export function Sidebar({ view, onNavigate, onSignOut, onCreateDeck, activeDeckId, fallbackDeckId }: SidebarProps) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   const NavItem = ({ icon, label, isActive, onClick, className }: { icon: string, label: string, isActive: boolean, onClick: () => void, className?: string }) => (
@@ -36,8 +37,10 @@ export function Sidebar({ view, onNavigate, onSignOut, onCreateDeck, activeDeckI
   const handleStudyToolClick = (type: 'deck' | 'study' | 'test' | 'chat') => {
     if (activeDeckId) {
       onNavigate({ type, deckId: activeDeckId });
+    } else if (fallbackDeckId) {
+      onNavigate({ type, deckId: fallbackDeckId });
     } else {
-      // If no deck is active, just go to home to pick one
+      // If no deck is active and no fallback, just go to home
       onNavigate({ type: 'home' });
     }
   };
